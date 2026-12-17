@@ -1,5 +1,12 @@
 # dsh-memory-evolve 使用场景指南
 
+> **⚠️ Hotfix fork（非上游官方版本）**：本仓库是 [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) 的个人 hotfix fork，只做兼容性修复，不承接上游功能开发。
+>
+> - **修复**：DSH 0.3 下插件整体无法加载（`cannot get property "root" without inject`）。`lib/advisor/index.js` 在 Cordis 4 严格模式下直读 `ctx.root` 抛错，导致整条插件行失败；现改为优先 `ctx[Symbol.for('cordis.root')]`，保留旧版回退。对应上游 issue [#118](https://github.com/csyangwen/dsh-memory-evolve/issues/118) / [#119](https://github.com/csyangwen/dsh-memory-evolve/issues/119) / [#121](https://github.com/csyangwen/dsh-memory-evolve/issues/121) 与 PR [#120](https://github.com/csyangwen/dsh-memory-evolve/pull/120) / [#122](https://github.com/csyangwen/dsh-memory-evolve/pull/122) / [#124](https://github.com/csyangwen/dsh-memory-evolve/pull/124) / [#125](https://github.com/csyangwen/dsh-memory-evolve/pull/125)。
+> - **基线**：上游 `main` @ `44b6b3e`（v0.1.0）；本 fork 版本 `0.1.0-hotfix.1`。改动仅 `lib/advisor/index.js` 与 `tests/advisor-ctx-root.test.js`，另加本说明与 CHANGELOG 条目。
+> - **安装**：`dsh plugin --profile <name> add github:xian-yu-zhao/dsh-memory-evolve#v0.1.0-hotfix.1`（下方快速开始示例已改为 fork 地址）。
+> - **上游修复发布后请切回上游**；本 fork 不保证持续维护。
+
 > **一句话**：让 DSH 里的 AI 拥有跨会话的长期记忆、帮你管理待办与技能、还能拉起一群 AI 会话和外部 AI 代理协同干活——**越用越懂你，换会话不丢上下文**。
 >
 > 本指南按真实工作流组织，每个场景讲「适合谁、能做什么、怎么用、会得到什么」。
@@ -14,7 +21,7 @@
 
 ```sh
 # 1. 安装到 profile（本地目录用 link:，也可用 git/registry 包地址）
-dsh plugin --profile web add github:csyangwen/dsh-memory-evolve
+dsh plugin --profile web add github:xian-yu-zhao/dsh-memory-evolve#v0.1.0-hotfix.1
 
 # 2. 重启 dsh web 即生效
 ```

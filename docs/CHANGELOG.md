@@ -4,6 +4,18 @@
 
 > [English](CHANGELOG.en.md)
 
+## 2026-12-17 — 0.1.0-hotfix.1（hotfix fork）
+
+> 本条目属于个人 hotfix fork（[xian-yu-zhao/dsh-memory-evolve](https://github.com/xian-yu-zhao/dsh-memory-evolve)），基线为上游 `main` @ `44b6b3e`（0.1.0）。
+
+### 修复
+
+- **DSH 0.3 下插件整体无法加载（`cannot get property "root" without inject`，阻塞级）**：`lib/advisor/index.js` 的 `installAdvisor()` 用 `ctx.get?.('root') ?? ctx.root` 取根上下文；Cordis 4 严格模式禁止未声明 inject 的 `ctx.root` 直读，访问即抛错，且发生在 `apply()` 阶段，导致整条插件行失败，`memory` / `dtodo` / `skill_manage` / `de_*` 等工具全部无法注册。修复：优先用 `ctx[Symbol.for('cordis.root')]` 取根上下文，其次 `ctx.get?.('root')`，旧版 `ctx.root` 只在 try/catch 内兜底。对应上游 issue #118 / #119 / #121 与 PR #120 / #122 / #124 / #125。
+
+### 测试
+
+- 新增 `tests/advisor-ctx-root.test.js`：① Cordis 4 严格 ctx（`ctx.root` getter 抛错、根只挂在 Symbol 上）下 `installAdvisor()` 正常安装；② 旧版只有 `ctx.root` 时仍可安装；③ 两者都取不到时吞掉 `ctx.root` 抛错并回退到 `ctx.get('llm')`。
+
 ## 2026-10-29
 
 ### 修复

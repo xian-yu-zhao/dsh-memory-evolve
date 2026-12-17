@@ -1,5 +1,12 @@
 # dsh-memory-evolve — Usage Scenario Guide
 
+> **⚠️ Hotfix fork (not upstream)** — This repository is a personal hotfix fork of [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve). It carries a compatibility fix only; feature work stays upstream.
+>
+> - **Fix**: the plugin failed to load as a whole under DSH 0.3 (`cannot get property "root" without inject`). `lib/advisor/index.js` read `ctx.root` directly, which Cordis 4 strict mode rejects and which took down the whole plugin row. It now prefers `ctx[Symbol.for('cordis.root')]` and keeps legacy fallbacks. Upstream issues [#118](https://github.com/csyangwen/dsh-memory-evolve/issues/118) / [#119](https://github.com/csyangwen/dsh-memory-evolve/issues/119) / [#121](https://github.com/csyangwen/dsh-memory-evolve/issues/121); related PRs [#120](https://github.com/csyangwen/dsh-memory-evolve/pull/120) / [#122](https://github.com/csyangwen/dsh-memory-evolve/pull/122) / [#124](https://github.com/csyangwen/dsh-memory-evolve/pull/124) / [#125](https://github.com/csyangwen/dsh-memory-evolve/pull/125).
+> - **Base**: upstream `main` @ `44b6b3e` (v0.1.0); this fork is `0.1.0-hotfix.1`. Changes: `lib/advisor/index.js`, `tests/advisor-ctx-root.test.js`, plus this notice and changelog entries.
+> - **Install**: `dsh plugin --profile <name> add github:xian-yu-zhao/dsh-memory-evolve#v0.1.0-hotfix.1` (the quick-start example below points at the fork).
+> - **Switch back to upstream** once the fix is released there. This fork comes with no maintenance guarantee.
+
 > **In one sentence**: Give the AI inside DSH long-term cross-session memory, help you manage todos and skills, and let you orchestrate a team of AI sessions and external AI agents working together — **the more you use it, the more it understands you, and switching sessions never loses context**.
 >
 > This guide is organized around real workflows. Each scenario explains "who it's for, what it can do, how to use it, and what you get."
@@ -15,7 +22,7 @@ The plugin ships its own `cordis.patch.yml` (declared via `dsh.bundle.patch`), s
 ```sh
 # 1. Install into the profile (use link: for a local directory; git/registry
 #    package addresses also work)
-dsh plugin --profile web add github:csyangwen/dsh-memory-evolve
+dsh plugin --profile web add github:xian-yu-zhao/dsh-memory-evolve#v0.1.0-hotfix.1
 
 # 2. Restart dsh web — done
 ```

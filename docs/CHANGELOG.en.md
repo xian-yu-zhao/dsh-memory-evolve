@@ -4,6 +4,18 @@ All version changes for this repository, in reverse chronological order.
 
 > [中文](CHANGELOG.md)
 
+## 2026-12-17 — 0.1.0-hotfix.1 (hotfix fork)
+
+> This entry belongs to the personal hotfix fork [xian-yu-zhao/dsh-memory-evolve](https://github.com/xian-yu-zhao/dsh-memory-evolve), based on upstream `main` @ `44b6b3e` (0.1.0).
+
+### Fixed
+
+- **The whole plugin failed to load under DSH 0.3 (`cannot get property "root" without inject`, blocking)**: `installAdvisor()` in `lib/advisor/index.js` resolved the root context as `ctx.get?.('root') ?? ctx.root`. Cordis 4 strict mode rejects a direct `ctx.root` read without a matching `inject` declaration and throws on access; because this happens during `apply()`, the entire plugin row fails and `memory` / `dtodo` / `skill_manage` / `de_*` are never registered. Fix: prefer `ctx[Symbol.for('cordis.root')]`, then `ctx.get?.('root')`, and only try the legacy `ctx.root` inside try/catch. Corresponds to upstream issues #118 / #119 / #121 and PRs #120 / #122 / #124 / #125.
+
+### Tests
+
+- Added `tests/advisor-ctx-root.test.js`: (1) `installAdvisor()` installs on a Cordis 4 strict ctx where the `ctx.root` getter throws and the root is only on the symbol; (2) legacy ctx with only `ctx.root` still installs; (3) with neither available, the `ctx.root` throw is swallowed and the code falls back to `ctx.get('llm')`.
+
 ## 2026-09-28
 
 ### Fixed
