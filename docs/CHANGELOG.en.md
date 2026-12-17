@@ -4,6 +4,24 @@ All version changes for this repository, in reverse chronological order.
 
 > [中文](CHANGELOG.md)
 
+## 2026-12-17 — 0.2.0 (first independently maintained release)
+
+> Starting with this release the repository is maintained independently by [xian-yu-zhao](https://github.com/xian-yu-zhao) as a community continuation. Upstream base: `main` @ `44b6b3e`. The upstream npm package name is no longer the release target; the new package is `@xian-yu-zhao/dsh-memory-evolve`.
+
+### Changed
+
+- **Package renamed to `@xian-yu-zhao/dsh-memory-evolve`; version line moves to `0.2.0`**: `package.json` (name / version / publishConfig, `private` removed), the `name` in `cordis.patch.yml`, and the `window.__ModuleLoader__.load({ id })` entry in `lib/client.js` / `src/client/index.ts` were updated together. **The Cordis entry id stays `dsh-memory-evolve`**, so existing profile config overrides keep working; only the profile dependency name changes. New `tests/package-identity.test.js` pins these identities.
+- **Injected-message source kind is now `plugin:@xian-yu-zhao/dsh-memory-evolve`** (still the canonical `plugin:<package name>` form).
+- **README switched from "hotfix fork" to "community-maintained continuation"**: upstream status, maintainership, npm / GitHub-tag install paths; the client's "unsupported auto-check" hint now points at this repository.
+
+### Fixed
+
+- **The whole plugin failed to load under DSH 0.3 (`cannot get property "root" without inject`, blocking)**: `installAdvisor()` now reads the root from `ctx[Symbol.for('cordis.root')]`, then `ctx.get?.('root')`, with legacy `ctx.root` only inside try/catch (see the 0.1.0-hotfix.1 entry below).
+
+### Tests
+
+- `tests/advisor-ctx-root.test.js` (3 cases); new `tests/package-identity.test.js`; `tests/injection-source-kind.test.js` updated to the scoped name. Full suite: 901 tests, 847 pass, 53 fail, 1 skipped — the failing set is identical to the 0.1.0-hotfix.1 baseline (existing Windows/platform-related failures), no new failures.
+
 ## 2026-12-17 — 0.1.0-hotfix.1 (hotfix fork)
 
 > This entry belongs to the personal hotfix fork [xian-yu-zhao/dsh-memory-evolve](https://github.com/xian-yu-zhao/dsh-memory-evolve), based on upstream `main` @ `44b6b3e` (0.1.0).

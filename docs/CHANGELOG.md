@@ -4,6 +4,24 @@
 
 > [English](CHANGELOG.en.md)
 
+## 2026-12-17 — 0.2.0（独立维护首个版本）
+
+> 从本版起本仓库由 [xian-yu-zhao](https://github.com/xian-yu-zhao) 独立维护（社区延续版）。上游基线 `main` @ `44b6b3e`；上游同名 npm 包不再作为发布目标，新包名为 `@xian-yu-zhao/dsh-memory-evolve`。
+
+### 变更
+
+- **包名改为 `@xian-yu-zhao/dsh-memory-evolve`，版本线进入 `0.2.0`**：同步更新 `package.json`（name / version / publishConfig，去掉 `private`）、`cordis.patch.yml` 的 `name`、`lib/client.js` 与 `src/client/index.ts` 的 `window.__ModuleLoader__.load({ id })`；**Cordis entry id 保持 `dsh-memory-evolve`**，profile 里的依赖名换成新包名即可，既有配置覆盖不用动。新增 `tests/package-identity.test.js` 钉住这几处身份一致。
+- **注入消息的 source kind 改为 `plugin:@xian-yu-zhao/dsh-memory-evolve`**（仍是 `plugin:<包名>` 的 canonical 形态）。
+- **README 从「hotfix fork」改为「社区延续维护版」**：写明上游现状、维护归属、npm / GitHub tag 两种安装方式；客户端「不支持自动检测」提示里的 git clone 地址改成本仓库。
+
+### 修复
+
+- **DSH 0.3 下插件整体无法加载（`cannot get property "root" without inject`，阻塞级）**：`installAdvisor()` 改用 `ctx[Symbol.for('cordis.root')]` 取根上下文，其次 `ctx.get?.('root')`，旧版 `ctx.root` 只在 try/catch 内兜底（详见下方 0.1.0-hotfix.1 条目）。
+
+### 测试
+
+- `tests/advisor-ctx-root.test.js` 3 例；新增 `tests/package-identity.test.js`；`tests/injection-source-kind.test.js` 的包名同步为新 scoped 名。全量：901 例，847 通过，53 失败，1 跳过——失败集合与 0.1.0-hotfix.1 基线一致（均为 Windows/平台相关的既有失败），无新增失败。
+
 ## 2026-12-17 — 0.1.0-hotfix.1（hotfix fork）
 
 > 本条目属于个人 hotfix fork（[xian-yu-zhao/dsh-memory-evolve](https://github.com/xian-yu-zhao/dsh-memory-evolve)），基线为上游 `main` @ `44b6b3e`（0.1.0）。

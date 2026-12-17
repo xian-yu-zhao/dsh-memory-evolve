@@ -1,6 +1,6 @@
 # dsh-memory-evolve
 
-> **⚠️ Hotfix fork（非上游官方版本）**：本仓库是 [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) 的个人 hotfix fork，修复 DSH 0.3 下 `cannot get property "root" without inject` 导致的插件加载失败（基线 `44b6b3e`，版本 `0.1.0-hotfix.1`）。安装请用 `github:xian-yu-zhao/dsh-memory-evolve#v0.1.0-hotfix.1`，完整说明见 [README.md](README.md) 顶部；上游修复发布后请切回上游。
+> **社区延续维护版（独立维护）**：上游 [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) 长期无维护，本仓库由 [xian-yu-zhao](https://github.com/xian-yu-zhao) 接手，是持续演进的延续版（非上游官方）。当前版本 `0.2.0`（npm 包 `@xian-yu-zhao/dsh-memory-evolve`），修复 DSH 0.3 下 `cannot get property "root" without inject` 导致的加载失败；Cordis entry id 仍为 `dsh-memory-evolve`。安装：`dsh plugin --profile <name> add github:xian-yu-zhao/dsh-memory-evolve#v0.2.0`。详见 [README.md](README.md) 顶部。
 
 为 DeepSeek Harness 带来「跨会话长期记忆 + 后台自我进化」能力的纯插件实现：**五轨记忆 · git 分支感知 · 回合内自我审查 · 技能自我进化与技能管理器 · 四轨待办 · COI 调度 · 会话广播 · 会话编排 · 会话搜索 · 提示词管理器 · 临时信息便签 · 模型设置 · Web UI 设置**——**零核心修改、零运行时依赖**，随装随用、卸载即净。
 
