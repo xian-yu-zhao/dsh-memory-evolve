@@ -4,6 +4,18 @@
 
 > [English](CHANGELOG.en.md)
 
+## 2026-12-17 — 0.2.1
+
+### 修复
+
+- **H1 — 插件 HTTP API 写请求防护**：所有非安全方法在读取 body/产生副作用前统一校验——`Origin` 存在时必须与 `Host` 同源（跨站/`null`/非法 → 403），带 body 时必须为 `application/json`（否则 415）；**`Origin` 缺失仍放行**，以保留 DSH 桌面壳转发请求与外部脚本直接调用写 API 的能力。memory-sync 的写端点补充 `POST` 方法约束，GET 不再触发写操作。新增 `tests/api-origin-guard.test.js`。
+- **H2 — 同步 setup 不再误改祖先仓库 origin**：新增 `isRepoRoot`（`.git` 存在且 `rev-parse --show-toplevel` 归一化后等于目标目录），origin 读取改用本仓库 `git config --local`，`ls-remote`/`fetch` 探测加 `GIT_CEILING_DIRECTORIES` 隔离；目标项目记忆目录尚未 init 时，不会命中 `<memoryDir>/.git` 等祖先仓库的 remote，也不会对它 `set-url`。新增 `tests/sync-repo-safety.test.js`。
+- **H3 — 同步链路的凭据脱敏**：`runGit` 的 stderr/超时消息、worker 回显、状态与远端切换提示、`originUrl`/全局记忆库 URL 回显统一脱敏（URL userinfo、query token、常见 token 字面量）；stdout 保持逐字节不变。UI 回显叠加 `sanitizeRemoteUrl` + `redactSensitive` 双保险。
+- **H4 — Advisor 流错误协议**：识别 DSH `llm.stream` 以 `finish` 终止块交付的 `error`/`aborted`（不再抛异常的路径）；失败按既有 quota/permanent/transient 分类处理并保留结构化 failure code，不再静默判为 `no-note` 并消耗指令。
+- **H5 — Advisor 生命周期释放**：`installAdvisor` 的 dispose 接入 Cordis `ctx.effect`，commands/API 注销器幂等；插件卸载/同进程重载后释放 `globalThis` claim，新实例可重新领取，不再永久失能到进程重启。
+- **H6 — Advisor 会话游标持久化**：observer 已消费游标按会话持久化到 `<advisorDataDir>/cursors/`，DSH 重启/resume/agent 重建后继续增量而不重复灌入旧历史；`seedTo` 持久化、`/advisor reset` 钉住当前长度、`entries` 条目同样受 `advisorMaxMessages` 窗口约束；未启用 Advisor 的会话不落盘游标。
+- **测试**：新增/扩展 API、同步与 Advisor 回归用例；专项套件全部通过（全量测试中仍存在与本次改动无关的 Windows/平台存量失败用例）。
+
 ## 2026-12-17 — 0.2.0（独立维护首个版本）
 
 > 从本版起本仓库由 [xian-yu-zhao](https://github.com/xian-yu-zhao) 独立维护（社区延续版）。上游基线 `main` @ `44b6b3e`；上游同名 npm 包不再作为发布目标，新包名为 `@xian-yu-zhao/dsh-memory-evolve`。

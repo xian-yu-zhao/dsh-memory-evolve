@@ -4,6 +4,18 @@ All version changes for this repository, in reverse chronological order.
 
 > [中文](CHANGELOG.md)
 
+## 2026-12-17 — 0.2.1
+
+### Fixed
+
+- **H1 — write-request guard for the plugin HTTP API**: every unsafe method is checked before the body is read or any side effect occurs. When an `Origin` header is present it must match the `Host` (cross-site / `null` / malformed → 403), and a request with a body must use `application/json` (otherwise 415). **Requests without `Origin` still pass**, preserving the DSH desktop shell's forwarded calls and external scripts that modify memory directly. memory-sync write endpoints now require `POST`, so GET can no longer trigger writes. Adds `tests/api-origin-guard.test.js`.
+- **H2 — sync setup no longer overwrites an ancestor repository's origin**: added `isRepoRoot` (`.git` exists and normalized `rev-parse --show-toplevel` equals the target directory), switched origin reads to the repository-local `git config --local`, and isolated pre-init `ls-remote`/`fetch` probes with `GIT_CEILING_DIRECTORIES`. A project memory directory that is not initialized no longer resolves to `<memoryDir>/.git` or another ancestor, and never rewrites its `set-url`. Adds `tests/sync-repo-safety.test.js`.
+- **H3 — credential redaction in the sync path**: `runGit` stderr/timeout messages, worker messages, status/remote-switch output, and `originUrl` / global-memory URL echo now redact credentials (URL userinfo, query tokens, common token literals); stdout stays byte-for-byte intact. UI echo applies both `sanitizeRemoteUrl` and `redactSensitive`.
+- **H4 — Advisor stream-error protocol**: handle `finish` terminal chunks with `error`/`aborted` reasons from DSH `llm.stream` (errors are delivered as chunks, not thrown). Failures use the existing quota/permanent/transient classification with structured failure codes preserved, instead of silently becoming `no-note` and consuming instructions.
+- **H5 — Advisor lifecycle disposal**: `installAdvisor`'s dispose is bound to Cordis `ctx.effect`, and command/API disposers are idempotent. Plugin unload / in-process reload now releases the `globalThis` claim so a new instance can claim again instead of staying disabled until process restart.
+- **H6 — persisted Advisor observer cursors**: the consumed-message cursor is persisted per session under `<advisorDataDir>/cursors/`, so DSH restart/resume/agent rebuild continues incrementally without replaying old history into the reviewer conversation. `seedTo` persists, `/advisor reset` pins the current length, `entries` respect `advisorMaxMessages`, and sessions without Advisor enabled do not write cursor files.
+- **Tests**: added/extended API, sync and Advisor regressions; the targeted suites pass (the full suite still contains pre-existing Windows/platform-specific failures unrelated to this change).
+
 ## 2026-12-17 — 0.2.0 (first independently maintained release)
 
 > Starting with this release the repository is maintained independently by [xian-yu-zhao](https://github.com/xian-yu-zhao) as a community continuation. Upstream base: `main` @ `44b6b3e`. The upstream npm package name is no longer the release target; the new package is `@xian-yu-zhao/dsh-memory-evolve`.

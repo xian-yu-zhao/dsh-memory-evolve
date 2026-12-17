@@ -2,9 +2,9 @@
 
 > **社区延续维护版（独立维护）**：上游 [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) 自 2026-10-29 后无新提交、issue/PR 长期无人处理；本仓库由 [xian-yu-zhao](https://github.com/xian-yu-zhao) 接手维护，是独立演进的延续版，并非上游官方版本。
 >
-> - **当前版本**：`0.2.0`，npm 包名 `@xian-yu-zhao/dsh-memory-evolve`（改名后的首个独立版本；Cordis entry id 仍为 `dsh-memory-evolve`，已有 profile 配置无需改动）。
-> - **本版修复**：DSH 0.3 / Cordis 4 严格模式下插件整体无法加载（`cannot get property "root" without inject`）——`lib/advisor/index.js` 改为从 `ctx[Symbol.for('cordis.root')]` 取根上下文并保留旧版回退，附 3 例回归测试。上游 issue [#118](https://github.com/csyangwen/dsh-memory-evolve/issues/118) / [#119](https://github.com/csyangwen/dsh-memory-evolve/issues/119) / [#121](https://github.com/csyangwen/dsh-memory-evolve/issues/121)，相关 PR [#120](https://github.com/csyangwen/dsh-memory-evolve/pull/120) / [#122](https://github.com/csyangwen/dsh-memory-evolve/pull/122) / [#124](https://github.com/csyangwen/dsh-memory-evolve/pull/124) / [#125](https://github.com/csyangwen/dsh-memory-evolve/pull/125)；本仓库另提了 [#126](https://github.com/csyangwen/dsh-memory-evolve/pull/126)。
-> - **安装**：`dsh plugin --profile <name> add github:xian-yu-zhao/dsh-memory-evolve#v0.2.0`；npm 版发布后可用 `@xian-yu-zhao/dsh-memory-evolve@0.2.0`。
+> - **当前版本**：`0.2.1`，npm 包名 `@xian-yu-zhao/dsh-memory-evolve`（在 0.2.0 独立维护版基础上的修复版；Cordis entry id 仍为 `dsh-memory-evolve`，已有 profile 配置无需改动）。
+> - **本版修复**：API 写请求防护（保留无 Origin 的外部调用）、记忆同步仓库根守卫与凭据 URL 脱敏、Advisor 流错误处理 / 热重载生命周期 / 重启后会话游标持久化；DSH 0.3 的 `cannot get property "root" without inject` 修复沿用 0.2.0。详见 [更新日志](docs/CHANGELOG.md)。
+> - **安装**：`dsh plugin --profile <name> add github:xian-yu-zhao/dsh-memory-evolve#v0.2.1`；npm 版发布后可用 `@xian-yu-zhao/dsh-memory-evolve@0.2.1`。
 > - **上游动态仅作参考**，本项目按自己的节奏持续维护；欢迎 issue / PR。
 
 > **一句话**：让 DSH 里的 AI 拥有跨会话的长期记忆、帮你管理待办与技能、还能拉起一群 AI 会话和外部 AI 代理协同干活——**越用越懂你，换会话不丢上下文**。
@@ -21,8 +21,8 @@
 
 ```sh
 # 1. 安装到 profile（本地目录用 link:，也可用 git/registry 包地址）
-dsh plugin --profile web add github:xian-yu-zhao/dsh-memory-evolve#v0.2.0
-# 或 npm（发布后）：dsh plugin --profile web add @xian-yu-zhao/dsh-memory-evolve@0.2.0
+dsh plugin --profile web add github:xian-yu-zhao/dsh-memory-evolve#v0.2.1
+# 或 npm（发布后）：dsh plugin --profile web add @xian-yu-zhao/dsh-memory-evolve@0.2.1
 
 # 2. 重启 dsh web 即生效
 ```
