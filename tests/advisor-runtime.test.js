@@ -591,3 +591,117 @@ test('复审高1：in-flight 评审 + 排队评审 + ask（问答指令不被普
   assert.ok(pendingTask.length === 0)
 })
 
+// ---------------------------------------------------------------------------
+// H4：DSH 0.2.x 以 finish 终止块交付错误/中止（不抛异常）
+// ---------------------------------------------------------------------------
+
+/** stub llm：先给 text-delta（可选），再以 finish 块结束（模拟 dsh-llm adapterStream）。 */
+function finishLlm({ text = '', reason }) {
+  const calls = []
+  const llm = {
+    calls,
+    resolveModelInfo: async () => ({ reasoning: { efforts: [{ id: 'off' }] } }),
+    stream(options) {
+      calls.push(options)
+      const chunks = []
+      if (text !== '') chunks.push({ type: 'text-delta', text })
+      chunks.push({ type: 'finish', reason })
+      let index = 0
+      return {
+        [Symbol.asyncIterator]() {
+          return {
+            next: async () => (
+              index < chunks.length
+                ? { done: false, value: chunks[index++] }
+                : { done: true, value: undefined }
+            ),
+          }
+        },
+      }
+    },
+  }
+  return llm
+}
+
+test('H4：finish error（QUOTA）→ quota_exhausted + 指令释放（不再误判 no-note）', async () => {
+  const llm = finishLlm({ reason: { kind: 'error', failure: { code: 'QUOTA', message: 'account quota exhausted' } } })
+  const { runtime, events, instructions } = makeRuntime({ llm })
+  runtime.enqueue(DELTA, META)
+  await drain(runtime)
+  assert.equal(runtime.status(), 'quota_exhausted')
+  assert.equal(llm.calls.length, 1) // quota 不重试
+  const finished = events.find((e) => e.type === 'review-finished')
+  assert.equal(finished.outcome, 'failed')
+  assert.equal(finished.error.code, 'QUOTA_EXCEEDED')
+  assert.equal(instructions.state.consumed.length, 0) // 指令不被吞
+  assert.equal(instructions.state.released.length, 1)
+})
+
+test('H4：finish error（NO_ADAPTER）→ permanent halted，保留 DSH failure code', async () => {
+  const llm = finishLlm({ reason: { kind: 'error', failure: { code: 'NO_ADAPTER', message: 'no adapter registered for provider' } } })
+  const { runtime, events, instructions } = makeRuntime({ llm })
+  runtime.enqueue(DELTA, META)
+  await drain(runtime)
+  assert.equal(runtime.status(), 'halted')
+  assert.equal(llm.calls.length, 1)
+  const finished = events.find((e) => e.type === 'review-finished')
+  assert.equal(finished.outcome, 'failed')
+  assert.equal(finished.error.code, 'NO_ADAPTER')
+  assert.equal(finished.error.retryable, false)
+  assert.equal(instructions.state.released.length, 1)
+})
+
+test('H4：finish error（SERVER）→ transient 重试一次后 failed', async () => {
+  const llm = finishLlm({ reason: { kind: 'error', failure: { code: 'SERVER', message: 'upstream server error' } } })
+  const { runtime, events, instructions } = makeRuntime({ llm })
+  runtime.enqueue(DELTA, META)
+  await drain(runtime)
+  assert.equal(llm.calls.length, 2) // 首次 + 重试 1 次
+  const finished = events.find((e) => e.type === 'review-finished')
+  assert.equal(finished.outcome, 'failed')
+  assert.equal(finished.error.retryable, true)
+  assert.equal(instructions.state.consumed.length, 0)
+  assert.equal(instructions.state.released.length, 1)
+})
+
+test('H4：finish aborted → cancelled + 指令释放（不重试）', async () => {
+  const llm = finishLlm({ reason: { kind: 'aborted', failure: { code: 'ABORTED', message: 'upstream aborted' } } })
+  const { runtime, events, instructions } = makeRuntime({ llm })
+  runtime.enqueue(DELTA, META)
+  await drain(runtime)
+  assert.equal(llm.calls.length, 1)
+  const finished = events.find((e) => e.type === 'review-finished')
+  assert.equal(finished.outcome, 'cancelled')
+  assert.equal(finished.error.code, 'CANCELLED')
+  assert.equal(instructions.state.released.length, 1)
+})
+
+test('H4：finish error 前的半截文本仍按失败处理，不当成可投递建议', async () => {
+  const llm = finishLlm({
+    text: '{"note":"半截建议","severity":"blocker"}',
+    reason: { kind: 'error', failure: { code: 'INVALID_REQUEST', message: 'bad request' } },
+  })
+  const { runtime, events, instructions } = makeRuntime({ llm })
+  runtime.enqueue(DELTA, META)
+  await drain(runtime)
+  assert.equal(runtime.status(), 'halted')
+  const finished = events.find((e) => e.type === 'review-finished')
+  assert.equal(finished.outcome, 'failed')
+  assert.equal(finished.note, null)
+  assert.equal(instructions.state.consumed.length, 0)
+})
+
+test('H4：正常 finish（completed）不打断，文本照常提取并投递', async () => {
+  const llm = finishLlm({
+    text: '{"note":"H4 正常完成","severity":"nit"}',
+    reason: { kind: 'completed' },
+  })
+  const { runtime, events, instructions } = makeRuntime({ llm })
+  runtime.enqueue(DELTA, META)
+  await drain(runtime)
+  const finished = events.find((e) => e.type === 'review-finished')
+  assert.equal(finished.outcome, 'delivered')
+  assert.equal(finished.note.text, 'H4 正常完成')
+  assert.equal(instructions.state.consumed.length, 1)
+  assert.equal(instructions.state.released.length, 0)
+})

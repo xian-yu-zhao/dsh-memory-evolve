@@ -89,8 +89,9 @@ function compactEvent() {
  * （模拟 session.events 实时追加），再 handleEvent——deriveMessages 只看到
  * 已发生的事件（与真实运行时一致）。
  */
-function makeObserver() {
-  const sessions = new Map() // id → { events: [], session }
+function makeObserver(options = {}) {
+  const sessions = options.sessions ?? new Map() // id → { events: [], session }
+  const cursorState = options.cursorState ?? new Map() // id → 已消费游标（H6 持久化模型）
   const calls = { deltas: [], turnEnds: [], rewrites: [] }
   const observer = new SessionTranscriptObserver({
     getSession: (id) => sessions.get(id)?.session,
@@ -98,11 +99,14 @@ function makeObserver() {
     onDelta: (sessionId, delta, meta) => calls.deltas.push({ sessionId, delta, meta }),
     onSteppedTurnEnd: (sessionId) => calls.turnEnds.push(sessionId),
     onRewrite: (sessionId) => calls.rewrites.push(sessionId),
+    loadCursor: (id) => cursorState.get(id),
+    saveCursor: (id, cursor) => { cursorState.set(id, cursor) },
   })
   return {
     observer,
     calls,
     sessions,
+    cursorState,
     /** 注册一个会话（可选预置事件），返回 feed 函数。 */
     feed: (sessionId, event) => {
       let entry = sessions.get(sessionId)
@@ -276,9 +280,12 @@ test('seedTo：中途开启不全量回放', () => {
 })
 
 test('disposeSession：清理会话状态（重建后全量重放）', () => {
-  const { feed, calls, observer, sessions } = makeObserver()
+  const { feed, calls, observer, sessions, cursorState } = makeObserver()
   for (const event of fullTurn()) feed('s1', event)
   observer.disposeSession('s1')
+  // H6：模拟一个没有持久化游标的旧会话/全新会话（有游标时不应重放）；
+  // 本用例只验证 disposeSession 清掉了内存 renderer，随后能全量重放。
+  cursorState.clear()
   // 模拟会话重建：dispose 后事件日志清空（真实中 dispose 即事件流终止）
   sessions.get('s1').events.length = 0
   for (const event of fullTurn('又一轮', '又回复')) feed('s1', event)
@@ -349,4 +356,36 @@ test('Q3 重构：renderAndEmit 的 entries 与 markdown 增量一致（skipLast
   const last = calls.deltas[calls.deltas.length - 1]
   assert.ok(!last.delta.entries.some((e) => e.text.includes('追问')))
   assert.ok(last.delta.entries.some((e) => e.text.includes('回答')))
+})
+
+// ---------------------------------------------------------------------------
+// H6：已消费游标持久化（重启/resume/agent 重建不重放旧消息）
+// ---------------------------------------------------------------------------
+
+test('H6：新 observer 从持久化游标继续，不重复 emit 已消费的旧消息', () => {
+  const shared = { sessions: new Map(), cursorState: new Map() }
+  const first = makeObserver(shared)
+  for (const event of fullTurn('第一题', '第一答')) first.feed('s1', event)
+  assert.equal(first.calls.deltas.length, 1)
+  assert.equal(shared.cursorState.get('s1'), first.messagesOf('s1').length)
+
+  // 模拟重启/resume：新 observer + 新 renderer，但同一会话事件与持久化游标
+  const second = makeObserver(shared)
+  for (const event of fullTurn('第二题', '第二答')) second.feed('s1', event)
+  assert.equal(second.calls.deltas.length, 1)
+  const delta = second.calls.deltas[0].delta
+  assert.ok(!delta.markdown.includes('第一题'))
+  assert.ok(delta.markdown.includes('第二题'))
+  assert.ok(!delta.entries.some((entry) => entry.text.includes('第一题')))
+  assert.ok(delta.entries.some((entry) => entry.text.includes('第二题')))
+})
+
+test('H6：seedTo 持久化游标（含 renderer 尚未创建时）', () => {
+  const { observer, cursorState, feed, messagesOf } = makeObserver()
+  observer.seedTo('s-new', 5) // 尚未 renderer：写 pendingSeed + 持久化
+  assert.equal(cursorState.get('s-new'), 5)
+  for (const event of fullTurn('第一题', '第一答')) feed('s1', event)
+  assert.equal(messagesOf('s1').length, 2)
+  observer.seedTo('s1', 1) // renderer 已存在：更新内存 + 持久化
+  assert.equal(cursorState.get('s1'), 1)
 })

@@ -6,6 +6,7 @@ import {
   isVisibleMessage,
   messageVisibleText,
   renderVisibleSurface,
+  renderVisibleEntries,
   TRUNCATION_MARKER,
   IMAGE_PLACEHOLDER,
 } from '../lib/advisor/visible-surface.js'
@@ -136,4 +137,19 @@ test('renderVisibleSurface：有界窗口截断（保留最近 N 条 + 标记）
   const all = renderVisibleSurface(many, { maxMessages: 0 })
   assert.equal(all.messageCount, 5)
   assert.ok(!all.markdown.includes(TRUNCATION_MARKER))
+})
+
+test('renderVisibleEntries：H6 有界窗口与 markdown 一致（保留最近 N 条 + 标记）', () => {
+  const many = []
+  for (let i = 0; i < 5; i++) many.push(userMsg(`消息${i}`))
+  const entries = renderVisibleEntries(many, { maxMessages: 2 })
+  assert.equal(entries.length, 3) // 标记 + 最近 2 条
+  assert.equal(entries[0].text, TRUNCATION_MARKER)
+  assert.ok(entries[1].text.includes('消息3'))
+  assert.ok(entries[2].text.includes('消息4'))
+  assert.ok(!entries.some((entry) => entry.text.includes('消息0')))
+  // 0 = 无上限
+  const all = renderVisibleEntries(many, { maxMessages: 0 })
+  assert.equal(all.length, 5)
+  assert.ok(!all.some((entry) => entry.text === TRUNCATION_MARKER))
 })

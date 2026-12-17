@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { installAdvisor } from '../lib/advisor/index.js'
@@ -704,4 +704,67 @@ test('issue #49: 新宿主 Session 无 .events（0.1.2-alpha.4+）时 advisor �
   assert.doesNotThrow(() => {
     rig.listeners['session/event']?.forEach((fn) => fn(bare, { type: 'turn/end', seq: nextSeq(), data: { turn: 1 } }))
   }, '无 events 来源时不得抛错')
+})
+
+test('H6：agent 重建/resume 后从持久化游标继续，评审员会话不重复灌入旧历史', async (t) => {
+  const rig = rigFor(t)
+  const { agent, session } = setupSession(rig)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const convoFile = join(rig.dir, 'conversations', 'session-1.json')
+  const cursorFile = join(rig.dir, 'cursors', 'session-1.json')
+  const before = JSON.parse(readFileSync(convoFile, 'utf8'))
+  assert.equal(before.messages.filter((m) => m.text.includes('帮我写个函数')).length, 1)
+  assert.deepEqual(JSON.parse(readFileSync(cursorFile, 'utf8')), { cursor: 2 })
+
+  // 模拟 agent 卸载后同会话 resume/重建（observer 内存状态清空，评审员会话留在磁盘）
+  const disposed = rig.listeners['agent/disposed']?.[0]
+  disposed?.({ agent })
+  rig.agents.set('session-1', agent)
+  const created = rig.listeners['agent/created']?.[0]
+  created?.({ agent })
+
+  const event = (type, data, surfaceOp) => ({ type, seq: nextSeq(), data, surfaceOp })
+  feed(rig, session, event('user/message', { id: 'm3', role: 'user', content: [{ type: 'text', text: '第二轮问题' }], source: { kind: 'user' } }, 'append'))
+  feed(rig, session, event('step/start', { turn: 2 }))
+  feed(rig, session, event('assistant/message', { message: { id: 'm4', role: 'assistant', content: [{ type: 'text', text: '第二轮回答' }], source: { kind: 'model' } } }, 'append'))
+  feed(rig, session, event('turn/end', { turn: 2, reason: { kind: 'completed' } }))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+
+  const after = JSON.parse(readFileSync(convoFile, 'utf8'))
+  assert.equal(after.messages.filter((m) => m.text.includes('帮我写个函数')).length, 1, '旧历史不重复灌入')
+  assert.equal(after.messages.filter((m) => m.text.includes('第二轮问题')).length, 1)
+  assert.equal(after.messages.filter((m) => m.text.includes('第二轮回答')).length, 1)
+})
+
+test('H6：/advisor reset 后新评审会话不把旧历史重新灌入', async (t) => {
+  const rig = rigFor(t)
+  const { session } = setupSession(rig)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const result = rig.ctrl.resetConversation('session-1')
+  assert.ok(result !== null)
+  const event = (type, data, surfaceOp) => ({ type, seq: nextSeq(), data, surfaceOp })
+  feed(rig, session, event('user/message', { id: 'm5', role: 'user', content: [{ type: 'text', text: '重置后的问题' }], source: { kind: 'user' } }, 'append'))
+  feed(rig, session, event('step/start', { turn: 2 }))
+  feed(rig, session, event('assistant/message', { message: { id: 'm6', role: 'assistant', content: [{ type: 'text', text: '重置后的回答' }], source: { kind: 'model' } } }, 'append'))
+  feed(rig, session, event('turn/end', { turn: 2, reason: { kind: 'completed' } }))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const after = JSON.parse(readFileSync(join(rig.dir, 'conversations', 'session-1.json'), 'utf8'))
+  assert.ok(!after.messages.some((m) => m.text.includes('帮我写个函数')), '旧历史不再灌入新评审会话')
+  assert.ok(after.messages.some((m) => m.text.includes('重置后的问题')))
+})
+
+test('H6：会话未启用 Advisor 时观察器不落盘游标（禁用零额外 I/O）', async (t) => {
+  const rig = rigFor(t)
+  const { agent, session, events } = stubAgent('session-off')
+  rig.agents.set('session-off', agent)
+  rig.listeners['agent/created']?.[0]?.({ agent })
+  const event = (type, data, surfaceOp) => ({ type, seq: nextSeq(), data, surfaceOp })
+  feed(rig, session, event('user/message', { id: 'o1', role: 'user', content: [{ type: 'text', text: '未启用会话' }], source: { kind: 'user' } }, 'append'))
+  feed(rig, session, event('step/start', { turn: 1 }))
+  feed(rig, session, event('assistant/message', { message: { id: 'o2', role: 'assistant', content: [{ type: 'text', text: '回答' }], source: { kind: 'model' } } }, 'append'))
+  feed(rig, session, event('turn/end', { turn: 1, reason: { kind: 'completed' } }))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(events.length, 4)
+  assert.equal(existsSync(join(rig.dir, 'cursors', 'session-off.json')), false)
+  assert.equal(rig.llm.calls.length, 0)
 })
