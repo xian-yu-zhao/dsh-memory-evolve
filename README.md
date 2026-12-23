@@ -1,6 +1,6 @@
 # dsh-memory-evolve 使用场景指南
 
-> **社区延续维护版（独立维护）**：上游 [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) 自 2026-10-29 后无新提交、issue/PR 长期无人处理；本仓库由 [xian-yu-zhao](https://github.com/xian-yu-zhao) 接手维护，是独立演进的延续版，并非上游官方版本。
+> **社区延续维护版（独立维护）**：上游 [csyangwen/dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) 自 2026-10-29 后无新提交、issue/PR 长期无人处理；本仓库由 [xian-yu-zhao](https://github.com/xian-yu-zhao) 接手维护，是独立演进的延续版，并非上游官方版本。另有 [EscapeKarma/dsh-memory-evolve](https://github.com/EscapeKarma/dsh-memory-evolve) 并行维护的社区分支，两边互不隶属、按需选择即可。
 >
 > - **当前版本**：`0.2.1`，npm 包名 `@xian-yu-zhao/dsh-memory-evolve`（在 0.2.0 独立维护版基础上的修复版；Cordis entry id 仍为 `dsh-memory-evolve`，已有 profile 配置无需改动）。
 > - **本版修复**：API 写请求防护（保留无 Origin 的外部调用）、记忆同步仓库根守卫与凭据 URL 脱敏、Advisor 流错误处理 / 热重载生命周期 / 重启后会话游标持久化；DSH 0.3 的 `cannot get property "root" without inject` 修复沿用 0.2.0。详见 [更新日志](docs/CHANGELOG.md)。
